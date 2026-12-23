@@ -12,7 +12,15 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: update
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/core-banking
 
 springdoc:
   swagger-ui:
     url: /openapi.yaml
+    oauth:
+      client-id: core-banking-web
+      use-pkce-with-authorization-code-grant: true

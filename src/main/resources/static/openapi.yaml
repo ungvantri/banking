@@ -6,6 +6,7 @@ info:
     Tài liệu REST API cho hệ thống Core Banking quy mô lớn gồm 9 phân hệ:
     Auth, Customers & KYC, Accounts & Holds, Transactions & Transfers,
     Savings, Loans, Cards, Double-Entry Ledger & Statements, Audit & FX.
+    Mọi API đều trả về chuẩn wrapper ApiResponse (success, message, data, errors, timestamp).
 
 servers:
   - url: http://localhost:8080/api/v1
@@ -13,23 +14,23 @@ servers:
 
 tags:
   - name: 1. Auth
-    description: Xác thực & quản lý phiên đăng nhập
+    description: Bước 1 - Xác thực, cấp JWT và quản lý phiên đăng nhập
   - name: 2. Customers & KYC
-    description: Quản lý hồ sơ khách hàng (CIF) và định danh eKYC/KYC
+    description: Bước 2 - Tạo hồ sơ khách hàng (CIF) và duyệt KYC
   - name: 3. Accounts & Holds
-    description: Tài khoản thanh toán, hạn mức và phong tỏa số dư
+    description: Bước 3 - Mở tài khoản thanh toán, hạn mức và phong tỏa số dư
   - name: 4. Transactions & Transfers
-    description: Nạp/rút, chuyển khoản nội bộ/liên ngân hàng và đảo giao dịch
-  - name: 5. Savings
-    description: Tiền gửi tiết kiệm có kỳ hạn
-  - name: 6. Loans
-    description: Khoản vay, lịch trả nợ và thu nợ
-  - name: 7. Cards
-    description: Phát hành và quản lý thẻ ghi nợ / tín dụng
-  - name: 8. Ledger & Statements
-    description: Sổ cái kế toán kép (DEBIT/CREDIT) và sao kê kỳ
+    description: Bước 4 - Nạp/rút, chuyển khoản nội bộ/liên ngân hàng và đảo giao dịch
+  - name: 5. Ledger & Statements
+    description: Bước 5 - Đối soát sổ cái kế toán kép (DEBIT/CREDIT) và sao kê
+  - name: 6. Savings
+    description: Bước 6 - Tiền gửi tiết kiệm có kỳ hạn
+  - name: 7. Loans
+    description: Bước 7 - Khoản vay, lịch trả nợ và thu nợ
+  - name: 8. Cards
+    description: Bước 8 - Phát hành và quản lý thẻ ghi nợ / tín dụng
   - name: 9. Audit & FX
-    description: Nhật ký kiểm toán và tỷ giá quy đổi
+    description: Bước 9 - Tỷ giá quy đổi ngoại tệ và nhật ký kiểm toán
 
 security:
   - bearerAuth: []
@@ -51,7 +52,12 @@ paths:
           description: Đăng nhập thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AuthTokenResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AuthTokenResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /auth/refresh:
@@ -69,15 +75,12 @@ paths:
           description: Làm mới thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AuthTokenResponse' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
-  /auth/logout:
-    post:
-      tags: [1. Auth]
-      summary: Đăng xuất và thu hồi Refresh Token
-      responses:
-        '204': { description: Đăng xuất thành công }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AuthTokenResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /auth/me:
@@ -89,11 +92,50 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserProfileResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/UserProfileResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    post:
+      tags: [1. Auth]
+      summary: Đăng xuất và thu hồi Refresh Token
+      responses:
+        '200':
+          description: Đăng xuất thành công
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ==================== 2. CUSTOMERS & KYC ====================
   /customers:
+    post:
+      tags: [2. Customers & KYC]
+      summary: Tạo hồ sơ khách hàng mới (CIF)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCustomerRequest' }
+      responses:
+        '201':
+          description: Tạo thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/CustomerResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
     get:
       tags: [2. Customers & KYC]
       summary: Tìm kiếm & liệt kê khách hàng
@@ -112,25 +154,13 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CustomerPage' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/CustomerPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-
-    post:
-      tags: [2. Customers & KYC]
-      summary: Tạo hồ sơ khách hàng mới (CIF)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CreateCustomerRequest' }
-      responses:
-        '201':
-          description: Tạo thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CustomerResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '409': { $ref: '#/components/responses/Conflict' }
 
   /customers/{customerId}:
     get:
@@ -143,7 +173,12 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CustomerResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/CustomerResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
 
     put:
@@ -161,7 +196,12 @@ paths:
           description: Cập nhật thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CustomerResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/CustomerResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -181,27 +221,38 @@ paths:
           description: Cập nhật thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CustomerResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /customers/{customerId}/accounts:
-    get:
-      tags: [2. Customers & KYC]
-      summary: Danh sách tài khoản của khách hàng
-      parameters:
-        - $ref: '#/components/parameters/CustomerId'
-      responses:
-        '200':
-          description: Thành công
-          content:
-            application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/AccountResponse' }
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/CustomerResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   # ==================== 3. ACCOUNTS & HOLDS ====================
   /accounts:
+    post:
+      tags: [3. Accounts & Holds]
+      summary: Mở tài khoản mới
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenAccountRequest' }
+      responses:
+        '201':
+          description: Mở tài khoản thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AccountResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
     get:
       tags: [3. Accounts & Holds]
       summary: Liệt kê & lọc danh sách tài khoản
@@ -219,24 +270,12 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AccountPage' }
-
-    post:
-      tags: [3. Accounts & Holds]
-      summary: Mở tài khoản mới
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/OpenAccountRequest' }
-      responses:
-        '201':
-          description: Mở tài khoản thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AccountResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AccountPage' }
 
   /accounts/{accountNumber}:
     get:
@@ -249,7 +288,33 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AccountResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AccountResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /customers/{customerId}/accounts:
+    get:
+      tags: [3. Accounts & Holds]
+      summary: Danh sách tài khoản của khách hàng
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/AccountResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /accounts/{accountNumber}/status:
@@ -268,7 +333,12 @@ paths:
           description: Cập nhật thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AccountResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AccountResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
@@ -283,7 +353,12 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AccountLimitResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AccountLimitResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
 
     put:
@@ -301,7 +376,12 @@ paths:
           description: Cập nhật thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AccountLimitResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AccountLimitResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -322,7 +402,12 @@ paths:
           description: Phong tỏa thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/HoldResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/HoldResponse' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
   /accounts/{accountNumber}/holds/{holdId}/release:
@@ -334,13 +419,18 @@ paths:
         - name: holdId
           in: path
           required: true
-          schema: { type: string, format: uuid }
+          schema: { type: integer, format: int64, example: 1 }
       responses:
         '200':
           description: Giải tỏa thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/HoldResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/HoldResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
@@ -361,7 +451,12 @@ paths:
           description: Nạp tiền thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TransactionResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/TransactionResponse' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
@@ -381,7 +476,12 @@ paths:
           description: Rút tiền thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TransactionResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/TransactionResponse' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
@@ -401,7 +501,12 @@ paths:
           description: Chuyển khoản thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TransactionResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/TransactionResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -422,7 +527,12 @@ paths:
           description: Đã tiếp nhận lệnh chuyển tiền liên ngân hàng
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TransactionResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/TransactionResponse' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
@@ -437,29 +547,13 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TransactionResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/TransactionResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
-
-  /transactions/{referenceId}/reverse:
-    post:
-      tags: [4. Transactions & Transfers]
-      summary: Đảo / hoàn tác giao dịch (Reversal)
-      parameters:
-        - $ref: '#/components/parameters/ReferenceId'
-        - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ReverseTransactionRequest' }
-      responses:
-        '201':
-          description: Đảo giao dịch thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/TransactionResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
 
   /accounts/{accountNumber}/transactions:
     get:
@@ -486,234 +580,44 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TransactionPage' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/TransactionPage' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  # ==================== 5. SAVINGS ====================
-  /savings-accounts:
+  /transactions/{referenceId}/reverse:
     post:
-      tags: [5. Savings]
-      summary: Mở sổ tiết kiệm có kỳ hạn từ tài khoản thanh toán
+      tags: [4. Transactions & Transfers]
+      summary: Đảo / hoàn tác giao dịch (Reversal)
       parameters:
+        - $ref: '#/components/parameters/ReferenceId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateSavingsRequest' }
+            schema: { $ref: '#/components/schemas/ReverseTransactionRequest' }
       responses:
         '201':
-          description: Mở sổ tiết kiệm thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/SavingsResponse' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-
-  /savings-accounts/{savingsId}:
-    get:
-      tags: [5. Savings]
-      summary: Xem chi tiết sổ tiết kiệm & lãi dự kiến
-      parameters:
-        - $ref: '#/components/parameters/SavingsId'
-      responses:
-        '200':
-          description: Thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/SavingsResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /customers/{customerId}/savings-accounts:
-    get:
-      tags: [5. Savings]
-      summary: Danh sách sổ tiết kiệm của khách hàng
-      parameters:
-        - $ref: '#/components/parameters/CustomerId'
-      responses:
-        '200':
-          description: Thành công
+          description: Đảo giao dịch thành công
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/SavingsResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /savings-accounts/{savingsId}/withdraw:
-    post:
-      tags: [5. Savings]
-      summary: Tất toán / rút sổ tiết kiệm về tài khoản thanh toán
-      parameters:
-        - $ref: '#/components/parameters/SavingsId'
-        - $ref: '#/components/parameters/IdempotencyKey'
-      responses:
-        '200':
-          description: Tất toán thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/SavingsResponse' }
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/TransactionResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
-  # ==================== 6. LOANS ====================
-  /loans:
-    post:
-      tags: [6. Loans]
-      summary: Tạo & giải ngân khoản vay mới
-      parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CreateLoanRequest' }
-      responses:
-        '201':
-          description: Giải ngân khoản vay thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/LoanResponse' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-
-  /loans/{loanId}:
-    get:
-      tags: [6. Loans]
-      summary: Chi tiết khoản vay & dư nợ hiện tại
-      parameters:
-        - $ref: '#/components/parameters/LoanId'
-      responses:
-        '200':
-          description: Thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/LoanResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /customers/{customerId}/loans:
-    get:
-      tags: [6. Loans]
-      summary: Danh sách khoản vay của khách hàng
-      parameters:
-        - $ref: '#/components/parameters/CustomerId'
-      responses:
-        '200':
-          description: Thành công
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/LoanResponse' }
-
-  /loans/{loanId}/schedule:
-    get:
-      tags: [6. Loans]
-      summary: Lịch trả nợ gốc & lãi từng kỳ
-      parameters:
-        - $ref: '#/components/parameters/LoanId'
-      responses:
-        '200':
-          description: Thành công
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/LoanInstallmentResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /loans/{loanId}/repay:
-    post:
-      tags: [6. Loans]
-      summary: Thanh toán nợ vay (trả kỳ hạn hoặc tất toán)
-      parameters:
-        - $ref: '#/components/parameters/LoanId'
-        - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/LoanRepaymentRequest' }
-      responses:
-        '200':
-          description: Thanh toán thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/LoanResponse' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-
-  # ==================== 7. CARDS ====================
-  /cards:
-    post:
-      tags: [7. Cards]
-      summary: Phát hành thẻ mới gắn với tài khoản
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/IssueCardRequest' }
-      responses:
-        '201':
-          description: Phát hành thẻ thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CardResponse' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-
-  /cards/{cardId}:
-    get:
-      tags: [7. Cards]
-      summary: Xem thông tin thẻ (đã che số PAN)
-      parameters:
-        - $ref: '#/components/parameters/CardId'
-      responses:
-        '200':
-          description: Thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CardResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /cards/{cardId}/status:
-    patch:
-      tags: [7. Cards]
-      summary: Khóa, mở khóa hoặc hủy thẻ
-      parameters:
-        - $ref: '#/components/parameters/CardId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/UpdateCardStatusRequest' }
-      responses:
-        '200':
-          description: Cập nhật thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CardResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /cards/{cardId}/limits:
-    put:
-      tags: [7. Cards]
-      summary: Cấu hình hạn mức thẻ & bật/tắt thanh toán online
-      parameters:
-        - $ref: '#/components/parameters/CardId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/UpdateCardLimitRequest' }
-      responses:
-        '200':
-          description: Cập nhật thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CardResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  # ==================== 8. LEDGER & STATEMENTS ====================
+  # ==================== 5. LEDGER & STATEMENTS ====================
   /accounts/{accountNumber}/ledger-entries:
     get:
-      tags: [8. Ledger & Statements]
+      tags: [5. Ledger & Statements]
       summary: Bút toán sổ cái (DEBIT / CREDIT) của tài khoản
       parameters:
         - $ref: '#/components/parameters/AccountNumber'
@@ -724,12 +628,17 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/LedgerEntryPage' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LedgerEntryPage' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /ledger/journals/{referenceId}:
     get:
-      tags: [8. Ledger & Statements]
+      tags: [5. Ledger & Statements]
       summary: Tra cứu cặp bút toán kế toán kép theo mã giao dịch
       parameters:
         - $ref: '#/components/parameters/ReferenceId'
@@ -739,13 +648,18 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/LedgerEntryResponse' }
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/LedgerEntryResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /accounts/{accountNumber}/statements:
     get:
-      tags: [8. Ledger & Statements]
+      tags: [5. Ledger & Statements]
       summary: Tổng hợp sao kê tài khoản theo khoảng thời gian
       parameters:
         - $ref: '#/components/parameters/AccountNumber'
@@ -762,10 +676,324 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AccountStatementResponse' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AccountStatementResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ==================== 6. SAVINGS ====================
+  /savings-accounts:
+    post:
+      tags: [6. Savings]
+      summary: Mở sổ tiết kiệm có kỳ hạn từ tài khoản thanh toán
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSavingsRequest' }
+      responses:
+        '201':
+          description: Mở sổ tiết kiệm thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/SavingsResponse' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /savings-accounts/{savingsId}:
+    get:
+      tags: [6. Savings]
+      summary: Xem chi tiết sổ tiết kiệm & lãi dự kiến
+      parameters:
+        - $ref: '#/components/parameters/SavingsId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/SavingsResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /customers/{customerId}/savings-accounts:
+    get:
+      tags: [6. Savings]
+      summary: Danh sách sổ tiết kiệm của khách hàng
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/SavingsResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /savings-accounts/{savingsId}/withdraw:
+    post:
+      tags: [6. Savings]
+      summary: Tất toán / rút sổ tiết kiệm về tài khoản thanh toán
+      parameters:
+        - $ref: '#/components/parameters/SavingsId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Tất toán thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/SavingsResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ==================== 7. LOANS ====================
+  /loans:
+    post:
+      tags: [7. Loans]
+      summary: Tạo & giải ngân khoản vay mới
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateLoanRequest' }
+      responses:
+        '201':
+          description: Giải ngân khoản vay thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LoanResponse' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /loans/{loanId}:
+    get:
+      tags: [7. Loans]
+      summary: Chi tiết khoản vay & dư nợ hiện tại
+      parameters:
+        - $ref: '#/components/parameters/LoanId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LoanResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /customers/{customerId}/loans:
+    get:
+      tags: [7. Loans]
+      summary: Danh sách khoản vay của khách hàng
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/LoanResponse' }
+
+  /loans/{loanId}/schedule:
+    get:
+      tags: [7. Loans]
+      summary: Lịch trả nợ gốc & lãi từng kỳ
+      parameters:
+        - $ref: '#/components/parameters/LoanId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/LoanInstallmentResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /loans/{loanId}/repay:
+    post:
+      tags: [7. Loans]
+      summary: Thanh toán nợ vay (trả kỳ hạn hoặc tất toán)
+      parameters:
+        - $ref: '#/components/parameters/LoanId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoanRepaymentRequest' }
+      responses:
+        '200':
+          description: Thanh toán thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LoanResponse' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ==================== 8. CARDS ====================
+  /cards:
+    post:
+      tags: [8. Cards]
+      summary: Phát hành thẻ mới gắn với tài khoản
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IssueCardRequest' }
+      responses:
+        '201':
+          description: Phát hành thẻ thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/CardResponse' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /cards/{cardId}:
+    get:
+      tags: [8. Cards]
+      summary: Xem thông tin thẻ (đã che số PAN)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/CardResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /cards/{cardId}/status:
+    patch:
+      tags: [8. Cards]
+      summary: Khóa, mở khóa hoặc hủy thẻ
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCardStatusRequest' }
+      responses:
+        '200':
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/CardResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /cards/{cardId}/limits:
+    put:
+      tags: [8. Cards]
+      summary: Cấu hình hạn mức thẻ & bật/tắt thanh toán online
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCardLimitRequest' }
+      responses:
+        '200':
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/CardResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   # ==================== 9. AUDIT & FX ====================
+  /fx-rates:
+    get:
+      tags: [9. Audit & FX]
+      summary: Bảng tỷ giá quy đổi ngoại tệ
+      security: []
+      parameters:
+        - name: baseCurrency
+          in: query
+          schema: { $ref: '#/components/schemas/Currency', default: VND }
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/FxRateResponse' }
+
   /audit-logs:
     get:
       tags: [9. Audit & FX]
@@ -790,26 +1018,13 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AuditLogPage' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-
-  /fx-rates:
-    get:
-      tags: [9. Audit & FX]
-      summary: Bảng tỷ giá quy đổi ngoại tệ
-      security: []
-      parameters:
-        - name: baseCurrency
-          in: query
-          schema: { $ref: '#/components/schemas/Currency', default: VND }
-      responses:
-        '200':
-          description: Thành công
-          content:
-            application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/FxRateResponse' }
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AuditLogPage' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
 components:
   securitySchemes:
@@ -823,7 +1038,7 @@ components:
       name: customerId
       in: path
       required: true
-      schema: { type: string, format: uuid }
+      schema: { type: integer, format: int64, example: 1 }
     AccountNumber:
       name: accountNumber
       in: path
@@ -838,17 +1053,17 @@ components:
       name: savingsId
       in: path
       required: true
-      schema: { type: string, format: uuid }
+      schema: { type: integer, format: int64, example: 1 }
     LoanId:
       name: loanId
       in: path
       required: true
-      schema: { type: string, format: uuid }
+      schema: { type: integer, format: int64, example: 1 }
     CardId:
       name: cardId
       in: path
       required: true
-      schema: { type: string, format: uuid }
+      schema: { type: integer, format: int64, example: 1 }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -869,34 +1084,58 @@ components:
       description: Dữ liệu đầu vào không hợp lệ
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: '#/components/schemas/ApiErrorResponse' }
     Unauthorized:
       description: Chưa xác thực hoặc token hết hạn
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: '#/components/schemas/ApiErrorResponse' }
     Forbidden:
       description: Không có quyền truy cập tài nguyên này
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: '#/components/schemas/ApiErrorResponse' }
     NotFound:
       description: Không tìm thấy tài nguyên
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: '#/components/schemas/ApiErrorResponse' }
     Conflict:
       description: Xung đột dữ liệu hoặc Idempotency-Key
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: '#/components/schemas/ApiErrorResponse' }
     Unprocessable:
       description: Vi phạm quy tắc nghiệp vụ (không đủ số dư, tài khoản bị khóa...)
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: '#/components/schemas/ApiErrorResponse' }
 
   schemas:
+    # ---- Common Wrapper ----
+    ApiResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        message: { type: string, example: "Thành công" }
+        data: { nullable: true }
+        errors:
+          type: array
+          nullable: true
+          items: { type: string }
+        timestamp: { type: string, format: date-time }
+
+    ApiErrorResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        message: { type: string, example: "Thao tác thất bại" }
+        data: { nullable: true, example: null }
+        errors:
+          type: array
+          items: { type: string, example: "Số dư khả dụng không đủ" }
+        timestamp: { type: string, format: date-time }
+
     # ---- Enums ----
     Currency:
       type: string
@@ -910,18 +1149,39 @@ components:
     KycStatus:
       type: string
       enum: [PENDING, VERIFIED, REJECTED]
+    HoldStatus:
+      type: string
+      enum: [ACTIVE, RELEASED, CAPTURED, EXPIRED]
     TransactionType:
       type: string
       enum: [DEPOSIT, WITHDRAWAL, INTERNAL_TRANSFER, EXTERNAL_TRANSFER, REVERSAL, INTEREST, LOAN_DISBURSEMENT, LOAN_REPAYMENT]
     TransactionStatus:
       type: string
       enum: [PENDING, COMPLETED, FAILED, REVERSED]
+    TransferChannel:
+      type: string
+      enum: [NAPAS_247, CITAD, SWIFT]
+    EntryDirection:
+      type: string
+      enum: [DEBIT, CREDIT]
+    SavingsStatus:
+      type: string
+      enum: [ACTIVE, MATURED, CLOSED]
+    LoanStatus:
+      type: string
+      enum: [ACTIVE, OVERDUE, PAID_OFF, DEFAULTED]
+    InstallmentStatus:
+      type: string
+      enum: [PENDING, PAID, OVERDUE]
     CardType:
       type: string
       enum: [DEBIT, CREDIT]
     CardStatus:
       type: string
       enum: [ACTIVE, LOCKED, EXPIRED, CANCELLED]
+    UserRole:
+      type: string
+      enum: [ROLE_ADMIN, ROLE_TELLER, ROLE_AUDITOR, ROLE_CUSTOMER]
 
     # ---- Auth ----
     LoginRequest:
@@ -948,11 +1208,12 @@ components:
     UserProfileResponse:
       type: object
       properties:
-        id: { type: string, format: uuid }
+        id: { type: integer, format: int64, example: 1 }
         username: { type: string, example: "teller01" }
+        fullName: { type: string, example: "Trần Giao Dịch Viên" }
         roles:
           type: array
-          items: { type: string, example: "ROLE_TELLER" }
+          items: { $ref: '#/components/schemas/UserRole' }
 
     # ---- Customers ----
     CreateCustomerRequest:
@@ -984,7 +1245,7 @@ components:
     CustomerResponse:
       type: object
       properties:
-        id: { type: string, format: uuid }
+        id: { type: integer, format: int64, example: 1 }
         cifNumber: { type: string, example: "CIF00000012" }
         fullName: { type: string }
         email: { type: string, format: email }
@@ -999,7 +1260,7 @@ components:
       type: object
       required: [customerId, accountType, currency]
       properties:
-        customerId: { type: string, format: uuid }
+        customerId: { type: integer, format: int64, example: 1 }
         accountType: { $ref: '#/components/schemas/AccountType' }
         currency: { $ref: '#/components/schemas/Currency' }
 
@@ -1014,7 +1275,7 @@ components:
       type: object
       properties:
         accountNumber: { type: string, example: "10002000300012" }
-        customerId: { type: string, format: uuid }
+        customerId: { type: integer, format: int64, example: 1 }
         accountType: { $ref: '#/components/schemas/AccountType' }
         currency: { $ref: '#/components/schemas/Currency' }
         balance: { type: number, format: decimal, example: 15500000.00 }
@@ -1049,11 +1310,12 @@ components:
     HoldResponse:
       type: object
       properties:
-        holdId: { type: string, format: uuid }
+        holdId: { type: integer, format: int64, example: 1 }
         accountNumber: { type: string }
         amount: { type: number, format: decimal }
-        status: { type: string, enum: [ACTIVE, RELEASED, CAPTURED, EXPIRED] }
+        status: { $ref: '#/components/schemas/HoldStatus' }
         reason: { type: string }
+        expiresAt: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }
 
     # ---- Transactions ----
@@ -1086,7 +1348,7 @@ components:
         beneficiaryName: { type: string, example: "TRAN THI B" }
         amount: { type: number, format: decimal, minimum: 0.01, example: 2000000.00 }
         currency: { $ref: '#/components/schemas/Currency' }
-        channel: { type: string, enum: [NAPAS_247, CITAD, SWIFT], example: NAPAS_247 }
+        channel: { $ref: '#/components/schemas/TransferChannel' }
         description: { type: string, example: "Chuyển tiền liên ngân hàng" }
 
     ReverseTransactionRequest:
@@ -1116,28 +1378,30 @@ components:
       properties:
         fundingAccountNumber: { type: string, example: "10002000300012" }
         principalAmount: { type: number, format: decimal, minimum: 100000, example: 50000000.00 }
-        termMonths: { type: integer, enum: [1, 3, 6, 12, 24], example: 6 }
+        termMonths: { type: integer, minimum: 1, maximum: 60, example: 6 }
         currency: { $ref: '#/components/schemas/Currency' }
         autoRenew: { type: boolean, default: false }
 
     SavingsResponse:
       type: object
       properties:
-        savingsId: { type: string, format: uuid }
-        customerId: { type: string, format: uuid }
+        savingsId: { type: integer, format: int64, example: 1 }
+        customerId: { type: integer, format: int64, example: 1 }
         principalAmount: { type: number, format: decimal }
         interestRateAnnual: { type: number, format: decimal, example: 5.20 }
         termMonths: { type: integer }
+        currency: { $ref: '#/components/schemas/Currency' }
         maturityDate: { type: string, format: date }
         accruedInterest: { type: number, format: decimal }
-        status: { type: string, enum: [ACTIVE, MATURED, CLOSED] }
+        autoRenew: { type: boolean }
+        status: { $ref: '#/components/schemas/SavingsStatus' }
 
     # ---- Loans ----
     CreateLoanRequest:
       type: object
       required: [customerId, disbursementAccountNumber, principalAmount, termMonths, annualInterestRate, currency]
       properties:
-        customerId: { type: string, format: uuid }
+        customerId: { type: integer, format: int64, example: 1 }
         disbursementAccountNumber: { type: string, example: "10002000300012" }
         principalAmount: { type: number, format: decimal, minimum: 1000000, example: 100000000.00 }
         termMonths: { type: integer, minimum: 1, maximum: 360, example: 12 }
@@ -1147,14 +1411,15 @@ components:
     LoanResponse:
       type: object
       properties:
-        loanId: { type: string, format: uuid }
-        customerId: { type: string, format: uuid }
+        loanId: { type: integer, format: int64, example: 1 }
+        customerId: { type: integer, format: int64, example: 1 }
         principalAmount: { type: number, format: decimal }
         outstandingBalance: { type: number, format: decimal }
         annualInterestRate: { type: number, format: decimal }
         termMonths: { type: integer }
+        currency: { $ref: '#/components/schemas/Currency' }
         nextDueDate: { type: string, format: date }
-        status: { type: string, enum: [ACTIVE, OVERDUE, PAID_OFF, DEFAULTED] }
+        status: { $ref: '#/components/schemas/LoanStatus' }
 
     LoanInstallmentResponse:
       type: object
@@ -1164,7 +1429,7 @@ components:
         principalDue: { type: number, format: decimal }
         interestDue: { type: number, format: decimal }
         paidAmount: { type: number, format: decimal }
-        status: { type: string, enum: [PENDING, PAID, OVERDUE] }
+        status: { $ref: '#/components/schemas/InstallmentStatus' }
 
     LoanRepaymentRequest:
       type: object
@@ -1200,23 +1465,25 @@ components:
     CardResponse:
       type: object
       properties:
-        cardId: { type: string, format: uuid }
+        cardId: { type: integer, format: int64, example: 1 }
         accountNumber: { type: string }
         maskedPan: { type: string, example: "4111 **** **** 1234" }
         cardType: { $ref: '#/components/schemas/CardType' }
         holderName: { type: string }
         expiryDate: { type: string, example: "12/29" }
         status: { $ref: '#/components/schemas/CardStatus' }
+        dailyPosLimit: { type: number, format: decimal, example: 50000000.00 }
+        dailyAtmLimit: { type: number, format: decimal, example: 20000000.00 }
         onlinePaymentEnabled: { type: boolean }
 
     # ---- Ledger, Statements, Audit & FX ----
     LedgerEntryResponse:
       type: object
       properties:
-        entryId: { type: string, format: uuid }
+        entryId: { type: integer, format: int64, example: 1 }
         transactionReferenceId: { type: string }
         accountNumber: { type: string }
-        direction: { type: string, enum: [DEBIT, CREDIT] }
+        direction: { $ref: '#/components/schemas/EntryDirection' }
         amount: { type: number, format: decimal }
         currency: { $ref: '#/components/schemas/Currency' }
         balanceAfter: { type: number, format: decimal }
@@ -1240,7 +1507,7 @@ components:
     AuditLogResponse:
       type: object
       properties:
-        id: { type: string, format: uuid }
+        id: { type: integer, format: int64, example: 1 }
         actorId: { type: string, example: "teller01" }
         action: { type: string, example: "FREEZE_ACCOUNT" }
         resourceType: { type: string, example: "ACCOUNT" }
@@ -1257,7 +1524,7 @@ components:
         sellRate: { type: number, format: decimal, example: 25450.00 }
         updatedAt: { type: string, format: date-time }
 
-    # ---- Pagination & Errors ----
+    # ---- Pagination ----
     CustomerPage:
       type: object
       properties:
@@ -1312,11 +1579,3 @@ components:
         size: { type: integer }
         totalElements: { type: integer }
         totalPages: { type: integer }
-
-    ErrorResponse:
-      type: object
-      properties:
-        code: { type: string, example: "INSUFFICIENT_BALANCE" }
-        message: { type: string, example: "Số dư khả dụng không đủ" }
-        status: { type: integer, example: 422 }
-        timestamp: { type: string, format: date-time }

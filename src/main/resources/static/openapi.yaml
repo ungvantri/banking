@@ -14,7 +14,7 @@ servers:
 
 tags:
   - name: 1. Auth
-    description: Bước 1 - Xác thực, cấp JWT và quản lý phiên đăng nhập
+    description: Bước 1 - Xác thực qua Keycloak (OAuth2 / OIDC) và lấy thông tin người dùng hiện tại
   - name: 2. Customers & KYC
     description: Bước 2 - Tạo hồ sơ khách hàng (CIF) và duyệt KYC
   - name: 3. Accounts & Holds
@@ -33,60 +33,15 @@ tags:
     description: Bước 9 - Tỷ giá quy đổi ngoại tệ và nhật ký kiểm toán
 
 security:
+  - keycloakAuth: []
   - bearerAuth: []
 
 paths:
   # ==================== 1. AUTH ====================
-  /auth/login:
-    post:
-      tags: [1. Auth]
-      summary: Đăng nhập lấy Access/Refresh Token
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/LoginRequest' }
-      responses:
-        '200':
-          description: Đăng nhập thành công
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/ApiResponse'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/AuthTokenResponse' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
-  /auth/refresh:
-    post:
-      tags: [1. Auth]
-      summary: Làm mới Access Token từ Refresh Token
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
-      responses:
-        '200':
-          description: Làm mới thành công
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/ApiResponse'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/AuthTokenResponse' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
   /auth/me:
     get:
       tags: [1. Auth]
-      summary: Lấy thông tin user/teller đang đăng nhập
+      summary: Lấy thông tin user/teller đang đăng nhập từ Keycloak JWT
       responses:
         '200':
           description: Thành công
@@ -98,18 +53,6 @@ paths:
                   - type: object
                     properties:
                       data: { $ref: '#/components/schemas/UserProfileResponse' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
-  /auth/logout:
-    post:
-      tags: [1. Auth]
-      summary: Đăng xuất và thu hồi Refresh Token
-      responses:
-        '200':
-          description: Đăng xuất thành công
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ApiResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ==================== 2. CUSTOMERS & KYC ====================
@@ -1028,10 +971,22 @@ paths:
 
 components:
   securitySchemes:
+    keycloakAuth:
+      type: oauth2
+      description: Đăng nhập trực tiếp qua Keycloak (Authorization Code + PKCE)
+      flows:
+        authorizationCode:
+          authorizationUrl: http://localhost:8180/realms/core-banking/protocol/openid-connect/auth
+          tokenUrl: http://localhost:8180/realms/core-banking/protocol/openid-connect/token
+          scopes:
+            openid: OpenID Connect scope
+            profile: Thông tin hồ sơ người dùng
+            email: Địa chỉ email
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: Dán trực tiếp JWT Access Token từ Keycloak
 
   parameters:
     CustomerId:
@@ -1184,33 +1139,13 @@ components:
       enum: [ROLE_ADMIN, ROLE_TELLER, ROLE_AUDITOR, ROLE_CUSTOMER]
 
     # ---- Auth ----
-    LoginRequest:
-      type: object
-      required: [username, password]
-      properties:
-        username: { type: string, example: "teller01" }
-        password: { type: string, format: password, example: "Secret@123" }
-
-    RefreshTokenRequest:
-      type: object
-      required: [refreshToken]
-      properties:
-        refreshToken: { type: string }
-
-    AuthTokenResponse:
-      type: object
-      properties:
-        accessToken: { type: string }
-        refreshToken: { type: string }
-        tokenType: { type: string, example: "Bearer" }
-        expiresIn: { type: integer, example: 3600 }
-
     UserProfileResponse:
       type: object
       properties:
-        id: { type: integer, format: int64, example: 1 }
+        id: { type: string, format: uuid, example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890" }
         username: { type: string, example: "teller01" }
-        fullName: { type: string, example: "Trần Giao Dịch Viên" }
+        fullName: { type: string, example: "Lê Giao Dịch" }
+        email: { type: string, format: email, example: "teller01@corebank.vn" }
         roles:
           type: array
           items: { $ref: '#/components/schemas/UserRole' }

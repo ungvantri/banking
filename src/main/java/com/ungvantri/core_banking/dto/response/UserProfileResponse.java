@@ -14,8 +14,9 @@ import lombok.Setter;
 @AllArgsConstructor
 @Builder
 public class UserProfileResponse {
-    private Long id;
+    private String id;
     private String username;
     private String fullName;
+    private String email;
     private List<UserRole> roles;
 }
